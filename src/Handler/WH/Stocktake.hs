@@ -1309,7 +1309,7 @@ lookupBarcode valid@(BLookupST TakeRow{..}) = do
   variations <- case stocktakes of
     [] -> lookupPackingListDetail checkStyle barcode
     (Entity _ st0:_) -> return $ case checkStyle (stocktakeStockId st0) (map (stocktakeStockId . entityVal) stocktakes) of
-                                       Nothing -> Right  [(drop 1 colour, stocktakeQuantity st)
+                                       Nothing -> Right  [(drop 1 colour, stocktakeQuantity st, stocktakeBatch st)
                                                          | (Entity _ st) <- stocktakes  
                                                          , let Just colour = stripPrefix style (stocktakeStockId st)
                                                          ]
@@ -1331,9 +1331,9 @@ lookupBarcode valid@(BLookupST TakeRow{..}) = do
                                        rowDate 
                                        rowOperator 
                                        rowComment
-                                       rowBatch
+                                       (Guessed <$> batch)
                                        )
-                         | (colour, quantity) <- vars
+                         | (colour, quantity, batch) <- vars
                          ]
              (Left err, _) -> Left err
              _ -> Left raw {rowBarcode = Left (InvalidValueError " the given barcode doesn't have a corresponding stocktake" barcode)}
@@ -1341,12 +1341,12 @@ lookupBarcode valid@(BLookupST TakeRow{..}) = do
 lookupBarcode row = return . return $ return row
 
 -- | Fetch box content information from a packing list 
-lookupPackingListDetail :: (Text -> [t] -> Maybe a) -> Text -> SqlHandler (Either a [(Text, Int)])
+lookupPackingListDetail :: (Text -> [t] -> Maybe a) -> Text -> SqlHandler (Either a [(Text, Int, Maybe Text)])
 lookupPackingListDetail checkStyle barcode = do
   detailE <- getBy (UniquePLB barcode)
   return $ case detailE of
     Just (Entity _ detail) -> case checkStyle (packingListDetailStyle detail) [] of
-                                 Nothing -> Right [ ( colour , quantity)
+                                 Nothing -> Right [ ( colour , quantity, packingListDetailBatch detail)
                                                   | (colour, quantity) <- Map.toList (packingListDetailContent detail)
                                                   ]
                                  Just err -> Left err
