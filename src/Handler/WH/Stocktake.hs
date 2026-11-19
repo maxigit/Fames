@@ -1562,7 +1562,7 @@ instance Renderable QuickRow where
                in renderRow $ partial -- {rowQuantity= Just . Provided $ Known  0 }
 
 instance Renderable [RawRow ]where render = renderRows classForRaw
-instance Renderable [ValidRow] where render = renderRows (const ("" :: Text))
+instance Renderable [ValidRow] where render = renderRows classForValid
 instance Renderable ValidRow where
   render (FullST row) = render row
   render (QuickST row) = render row
@@ -1586,8 +1586,17 @@ classForRaw _ = ""
 --     Left _ -> "bg-warning"
 -- Right _ -> ""
 
+classForValid :: ValidRow -> Text
+classForValid (BLookupST _) = "lookup"
+classForValid (BLookedupST _) = "lookedup"
+classForValid _ = ""
 -- renderRows :: (Renderable r) => (r -> _ -> [r] -> Widget)
 renderRows classFor rows = do
+  toWidget [cassius|
+    table
+      tr.lookup, tr.lookedup
+        background: lightblue
+  |]
   [whamlet|
 <table.table.table-bordered.table-hover>
   <tr>
