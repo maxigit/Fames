@@ -737,19 +737,19 @@ data Location' = Location' { faLocation :: FA.LocationId
 type LocFinder = Text -> Maybe Location'
 
 -- | a take row can hold stocktake and boxtake information
-data TakeRow s = TakeRow --  Basic       QuickTake BarcodeLookup
-  { rowStyle    :: FieldTF s Text        Identity Identity
-  , rowColour   :: FieldTF s Text        Identity Null
-  , rowQuantity :: FieldTF s (Known Int) Identity Null
-  , rowLocation :: FieldTF s Location'   Null     Identity
-  , rowBarcode  :: FieldTF s Text        Null     Identity
-  , rowLength   :: FieldTF s Double      Null     Null
-  , rowWidth    :: FieldTF s Double      Null     Null
-  , rowHeight   :: FieldTF s Double      Null     Null
-  , rowDate     :: FieldTF s Day         Identity Identity
-  , rowOperator :: FieldTF s Operator'   Identity Identity
-  , rowComment  :: FieldTF s (Maybe Text)   Identity Identity
-  , rowBatch  :: FieldTF s (Maybe Text)   Identity Identity
+data TakeRow s = TakeRow --  Basic          QuickTake     BarcodeLookup
+  { rowStyle    :: FieldTF s Text           Identity      Identity
+  , rowColour   :: FieldTF s Text           Identity      Null
+  , rowQuantity :: FieldTF s (Known Int)    Identity      Null
+  , rowLocation :: FieldTF s Location'      Null          Identity
+  , rowBarcode  :: FieldTF s Text           Null          Identity
+  , rowLength   :: FieldTF s Double         Null          Null
+  , rowWidth    :: FieldTF s Double         Null          Null
+  , rowHeight   :: FieldTF s Double         Null          Null
+  , rowDate     :: FieldTF s Day            Identity      Identity
+  , rowOperator :: FieldTF s Operator'      Identity      Identity
+  , rowComment  :: FieldTF s (Maybe Text)   Identity      Identity
+  , rowBatch    :: FieldTF s (Maybe Text)   Identity      Null
   }
   
 
@@ -890,9 +890,9 @@ validateRow __skus __validateMode (TakeRow (Just rowStyle) (Just rowColour)
                             , .. }
 validateRow __skus __validateMode (TakeRow (Just rowStyle) (Nothing) (Nothing)
                                    (Just rowLocation) (Just rowBarcode)
-                                  _ _ _ (Just rowDate) (Just rowOperator) rowComment rowBatch)
+                                  _ _ _ (Just rowDate) (Just rowOperator) rowComment Nothing)
   = Right . BLookupST $ TakeRow{rowColour=(),rowQuantity=() 
-                            , rowLength=(), rowWidth=(), rowHeight=()
+                            , rowLength=(), rowWidth=(), rowHeight=(), rowBatch=()
                             , .. }
 
 validateRow skus validateMode row@(TakeRow (Just rowStyle) (Just rowColour) (Just rowQuantity)
@@ -983,8 +983,8 @@ fillFromPrevious skus (Right (FullST previous)) partial
 
   | otherwise = let
       style    = rowStyle partial `fillValue` transform (rowStyle previous)
-      colour   = rowColour partial `fillValue` transform (rowColour previous)
-      quantity = rowQuantity partial `fillValue` transform (rowQuantity previous)
+      colour   = rowColour partial  -- don't prefill colour or quantity, they need to be typed on
+      quantity = rowQuantity partial 
       location = rowLocation partial `fillValue` transform (rowLocation previous)
       barcode  = rowBarcode partial `fillBarcode` transform (rowBarcode previous)
       length_   = rowLength partial `fillValue` transform (rowLength previous)
@@ -995,7 +995,7 @@ fillFromPrevious skus (Right (FullST previous)) partial
       comment  = rowComment partial
       batch = rowBatch partial
 
-      raw = (TakeRow (Just <$> style) (Just <$> colour) (Just <$> quantity)
+      raw = (TakeRow (Just <$> style) (Right colour) (Right quantity)
                     (Just <$> location) (Just <$> barcode)
                     (Just <$> length_) (Just <$> width) (Just <$> height)
                     (Just <$> date) (Just <$> operator)
@@ -1404,7 +1404,7 @@ transformValid' (BLookupST TakeRow{..}) = TakeRow
               (transform rowDate)
               (transform rowOperator)
               (transform rowComment)
-              (transform rowBatch)
+              RNothing
 
 finalizeRow :: ValidRow -> FinalRow
 finalizeRow (FullST row) = FinalFull (transformRow row)
