@@ -270,7 +270,7 @@ renderStocktakeCsv boxSources = do
 
 boxSourceToStocktake :: Monad m => (Map (Key Operator) Operator) -> ConduitM i (Entity Boxtake, [Text]) m () -> ConduitT i Text m ()
 boxSourceToStocktake opMap boxSources = do
-  yield "Style,Colour,Quantity,Location,Barcode Number,Length,Width,Height,Date Checked,Operator,Comment\n"
+  yield "Style,Colour,Quantity,Location,Barcode Number,Length,Width,Height,Date Checked,Operator,Comment"
   boxSources .| mapC (toStocktake opMap . fst)
 
 toStocktake :: (Map (Key Operator) Operator) -> (Entity Boxtake) -> Text
@@ -286,7 +286,7 @@ toStocktake opMap (Entity _ Boxtake{..}) =
    , "" -- Height
    , tshow boxtakeDate -- Date Checked
    , opName opMap boxtakeOperator -- Operator
-   , "Box scan\n" -- Comment
+   , "Box scan" -- Comment
    ]
   
   
