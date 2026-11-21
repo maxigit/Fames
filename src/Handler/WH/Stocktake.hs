@@ -122,7 +122,8 @@ help = [shamlet|
 getWHStocktakeValidateR :: Handler Html
 getWHStocktakeValidateR = do
   mop0 <- collectFromMOP
-  (formW, encType) <- generateFormPost $ uploadForm CollectMOP Nothing
+  canOverride <- canOverrideH
+  (formW, encType) <- generateFormPost $ uploadForm CollectMOP canOverride Nothing
   let param0 = FormParam {pStyleComplete = StyleIncomplete, pDisplayMode = HideMissing
                          -- unused
                          , pFilePath = Nothing, pFileInfo = Nothing, pFileKey = Nothing
@@ -329,8 +330,8 @@ postWHStocktakeCollectMOPR :: Handler Html
 postWHStocktakeCollectMOPR = processStocktakeSheet CollectMOP
 
 -- * Form 
-uploadForm :: SavingMode -> Maybe FormParam -> Markup ->  _ (FormResult FormParam, Widget)
-uploadForm mode paramM = 
+uploadForm :: SavingMode -> Bool -> Maybe FormParam -> Markup ->  _ (FormResult FormParam, Widget)
+uploadForm mode canOverride paramM = 
   let form' Save = FormParam
                    <$> pure Nothing -- areq hiddenField "upload" (fmap pFileInfo paramM)
                    <*> areq hiddenField "key" (Just $ pFileKey =<< paramM)
@@ -339,7 +340,10 @@ uploadForm mode paramM =
                    <*> aopt textareaField "comment" (fmap pComment paramM)
                    <*> areq (selectField optionsEnum ) "stylecomplete" (fmap pStyleComplete paramM <|> Just StyleComplete)
                    <*> areq (selectField optionsEnum ) "displaymode" (fmap pDisplayMode paramM <|> Just DisplayAll)
-                   <*> areq boolField "override" (fmap pOveridde paramM <|> Just False)
+                   <*> ( if canOverride
+                         then areq boolField "override" (fmap pOveridde paramM <|> Just False)
+                         else pure False
+                       )
       form' Validate = FormParam
                    <$> (Just <$> areq fileField "upload" (pFileInfo =<< paramM))
                    <*> pure Nothing
@@ -348,7 +352,10 @@ uploadForm mode paramM =
                    <*> aopt textareaField "comment" (fmap pComment paramM)
                    <*> areq (selectField optionsEnum ) "stylecomplete" (fmap pStyleComplete paramM <|> Just StyleComplete)
                    <*> areq (selectField optionsEnum ) "displaymode" (fmap pDisplayMode paramM <|> Just DisplayAll)
-                   <*> areq boolField "override" (fmap pOveridde paramM <|> Just False)
+                   <*> ( if canOverride
+                         then areq boolField "override" (fmap pOveridde paramM <|> Just False)
+                         else pure False
+                       )
       form' CollectMOP = FormParam
                    <$> pure Nothing
                    <*> pure Nothing
@@ -367,7 +374,8 @@ renderWHStocktake mode paramM status message pre = do
         Validate -> (WHStocktakeValidateR, "validate" :: Text, "primary" :: Text)
         Save -> (WHStocktakeSaveR, "save", "danger")
         CollectMOP -> error "nothing to display"
-  (uploadFileFormW, upEncType) <- generateFormPost $ uploadForm mode paramM
+  canOverride <- canOverrideH
+  (uploadFileFormW, upEncType) <- generateFormPost $ uploadForm mode canOverride paramM
   message
   sendResponseStatus (toEnum status) =<< defaultLayout [whamlet|
   <div>
@@ -414,7 +422,8 @@ renderValidRows param rows = do
 -- to "save" the validation processing.
 processStocktakeSheet :: SavingMode -> Handler Html 
 processStocktakeSheet mode = do
-  ((fileResp, __postFileW), __enctype) <- runFormPost (uploadForm mode Nothing)
+  canOverride <- canOverrideH
+  ((fileResp, __postFileW), __enctype) <- runFormPost (uploadForm mode canOverride Nothing)
   case fileResp of
     FormMissing -> error "form missing"
     FormFailure a -> error $ "Form failure : " ++ show (mode, a)
@@ -461,12 +470,12 @@ processStocktakeSheet mode = do
 
       takes <- lookupBarcodes parsed
       renderParsingResult (renderWHStocktake mode ((Just newParam)) 422)
-                          (process newParam docKey mode finalizer)
+                          (process newParam docKey mode canOverride finalizer)
                           (takes)
-  where process  param __doc Validate __finalizer rows = do
+  where process  param __doc Validate _canOverride __finalizer rows = do
           widget <- renderValidRows param rows
           renderWHStocktake Save (Just param) 200 (setSuccess "Validation ok!") widget
-        process param doc mode_ finalizer rows | mode_ == Save || mode_ == CollectMOP = do
+        process param doc mode_ canOverride finalizer rows | mode_ == Save || mode_ == CollectMOP = do
           missings <- case pStyleComplete param of
             StyleComplete -> map QuickST <$> generateMissings rows
             _ -> return []
@@ -557,7 +566,7 @@ processStocktakeSheet mode = do
             insertQuickTakes keyId quicks
             mapM_ (updateLookedUp keyId) (groupByBarcode fromBarcodes)
 
-            if override
+            if override && canOverride
               then do
                   forM_ stocktakes $ \s -> do
                     -- todo  not optimal
@@ -619,8 +628,8 @@ processStocktakeSheet mode = do
                                                        <> " processed")
                                  )
                                  (return ())
-        process _ _ Save _ _ = error "Already caught. Remove warning" 
-        process _ _ CollectMOP _ _ = error "Already caught. Remove warning" 
+        process _ _ Save _ _ _ = error "Already caught. Remove warning" 
+        process _ _ CollectMOP _ _ _ = error "Already caught. Remove warning" 
        
 quickPrefix = "ZT" :: Text
 quickPrefix :: Text
@@ -1626,3 +1635,10 @@ getStockIds = do
 
   results <- runDB $ rawSql sql [PersistText stockLike]
   return $ Set.fromList (map unSingle results)
+
+canOverrideH :: Handler Bool
+canOverrideH = do
+ role <- currentRole
+ return $ authorizeFromAttributes role (setFromList ["stocktake/override"]) WriteRequest
+
+
