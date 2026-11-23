@@ -3,7 +3,6 @@ allow-newer:
   ,Metamorphosis:containers
   ,fames-persist:all
   ,base
-  ,warehouse-planner:all
   ,nodf:all
 
 ignore-project: False
@@ -12,10 +11,12 @@ source-repository-package
   type: git
   location: https://github.com/maxigit/metamorphosis.git
   tag: f8f0217fb17e24c158c370451105c022d084a5af
+
 source-repository-package
   type: git
   location: https://github.com/maxigit/warehouse-planner.git
-  tag: 0b643d0da06db69b1b65675642e232cfeb7c8afe
+  tag: 62a998b79960f8a1f97dabd42fe31f3ad37ec156
+
 source-repository-package
   type: git
   location: https://github.com/maxigit/regex-compat-tdfa.git
@@ -25,6 +26,7 @@ source-repository-package
   type: git
   location: https://github.com/maxigit/nodf.git
   tag: 63580b5d22e404c8ca33d5411def7b74d05e291d
+
 package nodf
   ghc-options:
     -Wwarn=missing-export-lists

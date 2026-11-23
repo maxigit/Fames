@@ -1915,7 +1915,7 @@ joinWithPlanner plId eDetails = do
                , let info = Map.findWithDefault defInfo (packingListDetailBarcode $ entityVal detail) infoMap
                ]
   
-extractPlannerInfo :: Planner.WH (Map Text PlannerInfo) s
+extractPlannerInfo :: Planner.WH s (Map Text PlannerInfo)
 extractPlannerInfo = do
   let boxSelector = Planner.parseBoxSelector $ "#barcode=" 
   boxIds <- Planner.findBoxByNameAndShelfNames boxSelector
@@ -1926,7 +1926,7 @@ extractPlannerInfo = do
                        , Just barcode <- [ Planner.getTagValuem box "barcode" ]
                        ]
 
-mkPlannerInfo :: Planner.Box s -> Planner.WH PlannerInfo s
+mkPlannerInfo :: Planner.Box s -> Planner.WH s PlannerInfo
 mkPlannerInfo box = do
   locationm <- case Planner.getTagValuem box "for-planner-location" of
                  -- use tag value instead of location is tag is provide

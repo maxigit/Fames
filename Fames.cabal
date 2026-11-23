@@ -111,7 +111,7 @@ common deps
     , wai
     , wai-extra >=3.0.0
     , wai-logger >=2.2
-    , warehouse-planner >=3.1.1
+    , warehouse-planner >=3.4.0
     , warp >=3.0
     , yaml >=0.8.0
     , yesod >=1.4.1

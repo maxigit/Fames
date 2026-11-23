@@ -437,7 +437,7 @@ renderBoxGroupReport selectorM = renderConsoleReport report where
     groupBoxesReport boxes
   
 
-renderConsoleReport ::  WH [Text] __RealWord -> Scenario -> Handler Widget
+renderConsoleReport ::  WH __RealWord [Text] -> Scenario -> Handler Widget
 renderConsoleReport report scenario = do
   today <- todayH
   let ?cache = memoryCache
