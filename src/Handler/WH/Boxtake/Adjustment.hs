@@ -515,17 +515,27 @@ hasSwap StyleInfoSummary{..} = let
 displayBoxQuantity :: UsedStatus BoxtakePlus -> Widget
 displayBoxQuantity status = forM_ (classForBox status) $ \klass ->  do
   [whamlet|
-    <span class="#{klass}">
-      <span.badge>#{maybe "∅" formatQuantity (usedQuantity status)}
+    $case stocktakes 
+      $of []
+          <span.missingStocktake>
+            <span.badge>?
+      $of _
+          <span class="#{klass}">
+            <span.badge>#{maybe "∅" formatQuantity (usedQuantity status)}
       |]
+  where stocktakes = snd (usedSubject status)
 displayExtraInfo :: UsedStatus BoxtakePlus -> Widget
-displayExtraInfo status = forM_ (classForBox status) $ \klass ->  do
+displayExtraInfo status = forM_ (classForBox status) $ \klass_ ->  do
+  let klass = case stocktakes of
+                    [] -> "missingStocktake"
+                    _ -> klass_
   [whamlet|
     <span class="#{klass}">
       <span.badge> #{maybe "" withColon (boxtakeBatch  (entityVal ( fst (usedSubject status))))}
                    <span.extra-location>#{unLocation (fst (extractPosition (boxtakeLocation  (entityVal ( fst (usedSubject status))))))}
       |]
   where withColon t = t <> " : "
+        stocktakes = snd (usedSubject status)
 
 displayBoxRow :: Bool -> UsedStatus BoxtakePlus -> Widget
 displayBoxRow isChecked status = forM_ (classForBox status) $ \klass -> do
@@ -651,8 +661,9 @@ adjustmentCSS =toWidget [cassius|
 .BoxUsed
   span.badge
     background: #{grayBadgeBg}
+
   
-td.varQuantity .badge
+td.varQuantity .badge, span.missingStocktake .badge
     background: #{amberBadgeBg}
 tbody.summary-group.with-details
   tr.box-row
