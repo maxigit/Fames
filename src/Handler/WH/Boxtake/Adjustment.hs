@@ -477,7 +477,7 @@ xxx AdjustmentParam{..} decorateSku _decorateQuantity summary@StyleInfoSummary{.
                            )
   in [whamlet|
        <tbody.summary-group :aShowDetails:.with-details>
-         <tr.summary-row :notChecked:.bg-warning>
+         <tr.summary-row :notChecked:.bg-danger>
            $if aShowDetails
              <td.checkboxColumn>
                <input type="checkbox" :isChecked:checked>
