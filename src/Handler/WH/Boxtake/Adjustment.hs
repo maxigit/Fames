@@ -568,6 +568,7 @@ checkBoxForRow isChecked status = case boxStatus status of
                         <input type="checkbox" name="deactivate-#{boxId}" :isChecked:checked>|]
       _ -> [shamlet|<span.badge>
                    <input type="checkbox" disabled>
+                   |]
       -- _ -> [shamlet|<span.glyphicon.glyphicon-ban-circle>|]
   BoxUsed -> [shamlet|
                              <span.badge>
