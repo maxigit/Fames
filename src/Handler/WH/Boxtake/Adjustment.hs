@@ -209,10 +209,10 @@ usedStocktakeToBoxes boxes stocktakes = let
 -- | Might return the same boxes many times
 goUsedStocktakeToBoxes  :: These (Entity Boxtake) [UsedStatus StocktakePlus] -> [(Sku, UsedStatus BoxtakePlus)] -- UsedStatus BoxtakePlus
 goUsedStocktakeToBoxes t = case t of
-  This boxe -> unused boxe
+  This boxe -> unused boxe []
   That __stocktakes -> error "Shouldn't happen" -- all stockake belong intialy to a box
   These boxe stocktakes -> case filter isUsed stocktakes of
-                             [] -> unused boxe
+                             [] -> unused boxe (map (fst . usedSubject) stocktakes)
                              useds -> do
                                -- scan all item and get what's i
                                (Used q splus: t_, i) <- zip <$> tails <*> inits $ useds
@@ -220,7 +220,8 @@ goUsedStocktakeToBoxes t = case t of
                                return ( Sku $ stocktakeStockId $ entityVal s
                                       , Used q (boxe, s: map ( fst. usedSubject) (i<>t_))
                                       )
-  where unused b = [(Sku $ fromMaybe "" $ boxtakeDescription (entityVal b), Unused (b, []))]
+  where unused b sts = [(Sku $ fromMaybe "" $ boxtakeDescription (entityVal b), Unused (b, map set0Q sts))]
+        set0Q (Entity k s) = Entity k (s { stocktakeQuantity = 0 } )
 
 
 aggregateInfoSummaries :: Sku -> [StyleInfoSummary] -> StyleInfoSummary
@@ -564,7 +565,7 @@ checkBoxForRow isChecked status = case boxStatus status of
                            |]
   BoxToDeactivate -> -- only deactivate if the box is not shared
     case snd (usedSubject  status ) of
-      [] -> [shamlet|<span.badge>
+      es | sum (map (stocktakeQuantity . entityVal ) es) == 0  -> [shamlet|<span.badge>
                         <input type="checkbox" name="deactivate-#{boxId}" :isChecked:checked>|]
       _ -> [shamlet|<span.badge>
                    <input type="checkbox" disabled>
