@@ -564,7 +564,8 @@ processStocktakeSheet mode = do
               )
 
             insertQuickTakes keyId quicks
-            mapM_ (updateLookedUp keyId) (groupByBarcode fromBarcodes)
+            let resetAdjust = pStyleComplete param   `notElem` [StyleNoAdjustment, StyleNoAdjustment ]
+            mapM_ (updateLookedUp resetAdjust keyId) (groupByBarcode fromBarcodes)
 
             if override && canOverride
               then do
@@ -701,8 +702,8 @@ invalidPreviousStocktakes skus0 = do
 -- We can just scan it's barcode and assume it's content
 -- is identical to when it's been scanned (and sealed) the last time
 -- We just need to update the operator and date (and pop the old one to history)
-updateLookedUp :: DocumentKeyId -> [(Int, FinalFullRow)] -> SqlHandler ()
-updateLookedUp docKey i'rows = do
+updateLookedUp :: Bool -> DocumentKeyId -> [(Int, FinalFullRow)] -> SqlHandler ()
+updateLookedUp resetAdjust docKey i'rows = do
   let s = snd (headEx i'rows)
   let barcode = rowBarcode s
   olds <- selectList [StocktakeBarcode ==. barcode] []
@@ -712,15 +713,18 @@ updateLookedUp docKey i'rows = do
          mapM_ insert_ (groupToStocktakes docKey i'rows)
           
     _ -> mapM_ (\(Entity key old) ->
-            update key [ StocktakeOperator =. (opId $ rowOperator s)
+            update key $
+                       [ StocktakeOperator =. (opId $ rowOperator s)
                        , StocktakeDate =.  rowDate s
                        , StocktakeDocumentKey =. docKey
                        , StocktakeHistory =. ( stocktakeDate old
                                              , stocktakeOperator old
                                              ) : stocktakeHistory old
                        , StocktakeActive =. True
-                       , StocktakeAdjustment =. Nothing
                        ]
+                       <> if resetAdjust
+                          then [ StocktakeAdjustment =. Nothing ]
+                          else []
 
         ) olds
   -- reactivate box if needed and update location history
